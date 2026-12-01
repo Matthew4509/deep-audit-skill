@@ -42,6 +42,17 @@ What you get:
    tests.
 5. **Read the optional extra tests before saying yes.** A yes covers only the tests you name.
 
+## Which skill do I need?
+
+Not sure? Paste this README's link into Claude and ask: *"Which of these fits my project, and in what order?"*
+
+| You want to... | Use | What you get |
+|---|---|---|
+| Find the bugs, security holes and data-loss faults before a release | **deep-audit** (this one) | Cold, test-first audit with a failing test for every fault. Light or heavy. |
+| Understand where the app has got tangled, and plan a clean-up | [**fresh-eyes-review**](https://github.com/Matthew4509/fresh-eyes-review) | Tech debt and design review, "if starting today", phased action plan. Reads only. |
+
+**A good order:** shipping soon, run deep-audit light first and fix the release blockers. Then fresh-eyes-review for the shape of the app and a phase plan, work through the phases one per thread, and finish with deep-audit heavy to prove the restructure broke nothing.
+
 ## Safety
 
 The audit never contacts a live site and never changes your real system. It runs on the code and a local copy,
