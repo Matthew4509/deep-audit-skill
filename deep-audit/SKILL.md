@@ -1,133 +1,136 @@
 ---
 name: deep-audit
-description: Cold, test-first audit of one project (report only, no edits). Runs the RULE-KIT passes A-J, then failure injection, concurrency and time, error recovery and a hostile-input sweep, with a failing test for every finding, a variant hunt, a second agent that tries to disprove each finding, and a coverage table. Use when the user says "deep audit", "heavy audit", or asks for a full walk-and-attack of a project.
+description: Cold, test-first audit of one project for faults - security and privacy holes, data loss, money and caps, crashes - in light mode (reads the code and runs its tests, cheap, release blockers only) or heavy mode (starts the app on a local copy and tries to break it). Reports only; edits nothing unless the user says yes to a fix. Asks about usage, mode and scope before starting. Use when asked for a deep audit, a heavy audit, a security or bug audit, a pre-release check, or to "find the faults" in a project. Not a design or tech debt review.
 ---
 
-# Deep audit
+Audit this project for faults. Report only: do not edit code, tests or config, and do not commit, build or push, unless I say yes to a fix at the end.
 
-One project per thread. **Audit finds, the project thread fixes.** You do not edit app code, tests or config, and you do not commit, build a release, zip or push.
+BEFORE YOU START: tell me the project's size, ask me three things, then wait
+- Size: count the screens or windows, routes and API endpoints, commands, data files, and system writes (registry, system folders, services, scheduled tasks, anything needing admin). Say it plainly, e.g. "about 12 screens and 20 routes; heavy would split into about 4 parts". No token numbers: you cannot know them.
+1. Usage: "Check how much usage you have left before choosing (claude.ai: Settings > Usage). Light is cheap. Heavy uses a lot. There is no point finding 30 faults if you cannot fix them until your usage resets." You cannot see my usage, so do not guess it.
+2. Mode:
+   - Light: release blockers only. Reads the code and runs the project's own tests. Does not start the app. Best on Pro, when usage is low, or just before a release.
+   - Heavy: full walk and test. Starts the app on a local copy and tries to break it. Best right after a usage reset or on a big plan.
+3. Scope: the whole project, or one area (for example "accounts and uploads"). Heavy can be run in slices across resets.
 
-The base method is `RULE-KIT.md`, in this skill's folder. Read its sections 1 (standing rules) and 2 (procedure) before anything else. This skill adds passes K to N, and the method rules below, on top of it. Where the two disagree, this file wins.
+SAFETY (both modes)
+- Never contact a live site, not even with a GET. Everything runs on the code and a local copy.
+- Prove nothing changed: record the branch, HEAD and git status at the start and the end. With no git, record a SHA-256 of every project file instead. Show both in the report: nothing in the project may change except the report file. Leave any uncommitted edits you find alone.
+- Your own server on a free port (check nothing is listening there first). Kill only processes you started, by their process id, never by program name.
+- Stand-ins on 127.0.0.1 for mail, payments, AI providers and every other outside service. If a stand-in address is set but not local, stop.
+- Data: a fresh temp folder, never my real data. Before running the project's own test suites, copy any git-ignored settings and data files aside and compare them after; put back any that a suite changed.
+- Never change the real system: no registry, system folder, service, scheduled task or admin change, and never press OK on a confirm that would make one. Risky tests are offered at the end instead (see OPTIONAL EXTRA TESTS).
+- No downloads (packages, models, runtimes) without my yes, with name, source and size.
+- Made-up host names in tests use the .invalid domain. Path boxes get only full paths inside your temp folder: a typed path can create a real folder.
+- Screenshots: capture only the app's own windows, never the whole desktop.
+- No payload strings in the report. Describe faults in plain words; payloads live only in test files.
+- Keys and passwords found are named by kind and file, never copied. Anything ever committed must be rotated.
+- Mark every claim [ran] or [read]. Never claim 100 percent.
 
-Audit output (tests, notes, scan results) goes in an `audit-work/<date>-<project>/` folder **outside** the project. The only file you create inside the project is the final report.
+SEVERITY (strict: this matters more than anything else here)
+- P0: someone loses data, a security or privacy hole opens, money goes past a cap or is charged wrongly, or the app crashes or hangs, on a path an ordinary user takes.
+- A fault from odd input or odd timing that only gives a wrong result or blocks a task is P1, not P0. Data loss and security holes stay P0 even when rare.
+- P1 is split in two:
+  - P1 Clear fix: there is one right answer. Give the fix in a line, and its test.
+  - P1 Your call: a trade-off, something that may be by design, a missing feature, or two requirements that pull opposite ways. Give the options and what each costs. Recommend one only if it clearly wins.
+- P2: polish and ideas, one line each.
+- Tech debt is never P0 on its own. When it causes a fault, the fault carries the severity.
+- Judge by who is hit and how often, not by how bad it sounds.
 
-## 0. Ground rules (on top of RULE-KIT section 1)
+LIGHT MODE
+1. Start cold: form your own view before reading old audit notes or "fixed in" claims. Then check each earlier finding: fixed, open, partly fixed or false flag.
+2. Go after release blockers, in this order:
+   - Secrets: keys, passwords and tokens in source, git history, build output and any release zip; secrets exposed to the browser (NEXT_PUBLIC_, VITE_ and similar); admin keys in browser code; open Supabase or Firebase rules.
+   - Accounts: every id checked against its owner, role checks on every write, reset links single-use and expiring, what a signed-out visitor can reach, rate limits not keyed on values the caller chooses.
+   - Elevated code: anything an admin-level helper, service or installer reads from a place a normal user can write to (shared data folders, temp folders, folder links). It must not trust what it finds there.
+   - Data loss: saves that overwrite a file in place, a failed or empty read treated as "no data" and then saved over, deletes with no check, a restore or import that removes old data before the new is safe.
+   - Money and caps: double submit, webhook signature checked first, duplicate and out-of-order events, totals against lines, paid calls (AI, email, SMS) with no per-user quota or overall cap.
+   - Risky code: SQL or shell built from input, eval, unserialize, open CORS, disabled TLS checks, weak random tokens, weak password hashing, unsigned tokens, debug mode left on, programs started by bare name instead of full path.
+   - Errors: stack traces, paths or SQL shown to users; a white page or frozen window with no way out.
+   - What ships: .env, .git, backups or dumps in the build output or release zip; security headers; files holding personal or hardware details.
+   - AI agent files (CLAUDE.md, SKILL.md, MCP settings): hidden or invisible instructions, data sent elsewhere, permission checks switched off.
+3. Run the project's own tests and record pass, fail and skip.
+4. Light never says "passed" or "0 P0". It ends: "Read only: these faults are likely, not proven. Run heavy to prove them."
+5. Anything that is not a blocker goes in one "worth a heavy run later" list, one line each.
 
-1. **Never contact a live site** (RULE-KIT rule 2). No request of any kind goes to a real domain. Everything runs on the code and a local copy. Checks only the live server can answer go into the owner's checklist in the report.
-2. **Your own server, your own port.** Use a port from 8900-8999 and check that nothing is listening there first. Kill only your own servers, by PID. Run at most 3 background tasks.
-3. **Stub mail, payments and outside APIs.** Never let a probe reach a real provider.
-4. **Prove nothing changed.** Hash the project's tracked files at the start and at the end, and put both hashes in the report. Note any uncommitted edits that were there before you started, and leave them alone.
-5. **Plain words in writing** (RULE-KIT rule 4). Reports describe each fault. Payload strings live only in the test files.
-6. **"Fixed" has three states:** in the tree, in the release package, live (RULE-KIT rule 11).
+HEAVY MODE
+1. Start cold, as in light.
+2. Inventory, as tables: every screen, window, route and API endpoint; every form, field and button with its handler; every command-line mode; every place data is written or deleted, including system writes; every error message; every outside call. This is the coverage list.
+3. Write 5 to 15 rules the app must never break ("saved means a reload shows it", "a visitor sees only their own records", "the total equals the sum of the lines", "deleted means gone everywhere the page says", "only an admin decides what an admin action writes") and try to break each one.
+4. Start the app for real on a fresh temp data folder (a web app on its own port; a desktop app built into a temp folder). If you cannot, say so, run light on that area, and mark it "not audited". Never read instead and report "0 P0".
+5. Drive it for real. Web: a real browser. Desktop: UI Automation or window messages (button clicks, tab switches, menu commands), capturing only the app's own windows. A script that cannot press a button is a reason to try another way, not to stop; say what you tried.
+6. Run the proven finders first, each [ran]:
+   - A data file held open by another program while the app saves or reads it.
+   - A file the app reads cut short, empty, with a byte-order mark, or the wrong shape (array for object, null), then the everyday save: nothing on disk may lose entries.
+   - Every in-place write: cut the file to half its length, restart, use the app.
+   - A record dated a year ahead, and the clock set back, against every "keep last N", expiry, rate limit and "newest" rule.
+   - Kill the process halfway through a long first step (setup, install, migration, import, a long test or scan), then restart.
+   - A leftover pid or run file naming a live, unrelated process; then start and stop: the other process must survive.
+   - Bad bodies to every write route (not JSON, null, an array, too big, a wrong type); then a normal request from a second user must still work.
+   - Bad values to every command-line mode (negative, huge, missing, a locked or missing output path).
+   - Cancel the heaviest job: the work must really stop.
+   - The same value through every export and import and back.
+   - The same rule through every path (page, API, command line, background job): the rules must not drift apart.
+   - A setting saved after something else changed it meanwhile (another window, another tab, the system's own dialog): the newer change must not be undone.
+   - 20 requests at once against every limit and cap.
+   - Payment or webhook events whose id matches nothing.
+   - Unzip the newest release and compare it to the tree.
+7. Then the passes:
+   - Failure injection on every write: a refused write, a slow or lost reply, a reply after the user moved on, 200 with an HTML body, an empty body, bad JSON, a 503 on a read. Pass if the user is told the truth, nothing is lost, and they can retry.
+   - Concurrency and time: two tabs or windows on one record (including a wipe in one and an edit in the other), a double click on every save and export, two saves before the first reply, New during a save, two long jobs at once, time zones, DST, month ends, 29 Feb, impossible dates on import paths too, midnight passing while the app is open.
+   - Errors: each shows once, says what to do, leaks nothing, is about this attempt (not an old one), and has a way out; every spinner ends; the window never freezes on a slow call.
+   - Hostile input on every field and file reader: empty, huge, emoji, right-to-left, wrong type, markup, formula starts, odd numbers (negative, 1e200, NaN), paths, a bad CSRF token, another user's ids, signed out.
+   - Uploads: wrong type renamed, truncated image, huge claimed size, zip bombs, empty file, oversize body. Each gets a clear refusal, never a 500.
+   - Odd hardware and environment: values the system reports as unknown or wrong, removable or card drives, high display scaling, other locales.
+   - Scale: big files, many items, long lines.
+   - Keyboard only (Tab, arrows, Enter, Escape), and the smallest window or phone width.
+   - Accounts, money, secrets, elevated code and risky code as in light.
+   - The project's own tests: run them, and break one on purpose to prove they can fail.
+8. Work in order of value: blockers first, then P1 Clear fix, then the rest. Write the report to disk after each area, not only at the end, so a usage cut-off loses nothing.
 
-## 1. Start cold
+FOR EVERY FINDING (both modes)
+- Evidence: file and line, a plain repro, expected against actual, [ran] or [read].
+- Variant hunt: search the project for the same pattern and list every sibling.
+- Heavy: a test that fails now, saved in an audit-work folder outside the project, so the project's normal test run is not broken.
 
-- Do not read any "fixed in x.y.z" claim until step 3 below. Form your own picture first.
-- Then check every earlier finding again in the current code (earlier audit reports, fault registers, outside scanner results): fixed, still open, partly fixed, or false flag, each marked [ran] or [read].
+VERIFIER (before anything is called P0)
+Give a second agent only the P0 claims and the files they cite, not your reasoning and not the whole project. Ask it to disprove each claim and argue the severity down. Mark each one confirmed, downgraded or false flag. The report shows "P0 claimed > P0 confirmed" and lists the false flags.
 
-## 2. Inventory (before testing anything)
+TECH DEBT (noticed, not hunted)
+Note debt you see while auditing; do not go looking for it. One line each, with file and line. Group repeats into one item with every location. Debt that touches saving, accounts, money, files or elevated code goes first. Link it to any finding it caused. Skip style, naming and "use framework X".
 
-Write these down as tables in the report:
-- every page and route, and every API endpoint with its method;
-- every form and field, with its server handler;
-- every place the app **writes** data (database, file, localStorage, IndexedDB, cookies, cache) and every place it deletes;
-- every success message and every error message (grep the source for them);
-- every outside call (mail, payment, maps, AI, CDN).
+OPTIONAL EXTRA TESTS (end of report, both modes)
+Anything that could change the real system, or that you judge risky or costly, is not run. Finish every safe test and write the report, then add a last section, "Optional extra tests". For each:
+- what it would test, and which findings it would prove or rule out;
+- how: the harmless stand-in it would use (a temp registry key, a fake folder, a stand-in service, a throwaway account), where it would be created, and how it would be removed;
+- the risk if something goes wrong, in plain words;
+- the rough cost (small / medium / large) and your recommendation: run, run later, or skip.
+Always offer these two when they apply:
+- Light: "Run heavy on <areas>" to prove the likely findings.
+- Heavy: "A second cold read": a fresh agent reads the code without seeing this report and lists what was missed. Large cost; it finds faults in code one reader thought was covered.
+Then stop and wait for my sign-off and direction. A yes covers only the tests I name.
+When running one: prove the redirect works (a marker value or file) before any write; never press OK on a confirm that would change the real system; remove the stand-in afterwards and check it is gone; add the results to the report.
+Findings that wait on an extra test are marked "likely, not proven: extra test X offered".
 
-This inventory is the coverage list. Every row ends the audit as tested, not reached (with the reason), or not applicable.
+REPORT: AUDIT-<date>.md in the project folder (the only file you create there)
+1. Header: project, mode, scope, branch, commit, date, and the start and end check (git status, or file hashes).
+2. START HERE: the blockers, most urgent first, in 5 lines or fewer.
+3. P0 (claimed > confirmed after the verifier), each with evidence, siblings and test.
+4. P1 Clear fix.
+5. P1 Your call.
+6. P2, one line each.
+7. Tech debt noticed.
+8. Earlier findings with their verdicts.
+9. The app's rules, held or broken (heavy).
+10. Coverage: tested, not reached (and why), not applicable. Heavy ends with "Not reached: ... Run heavy on those next."
+11. What did not run (no real browser, payments stubbed...) and the test counts.
+12. Owner's checklist: checks only I can do (the live site, my own system settings), as plain steps.
+13. Optional extra tests, as above. Then stop and wait.
 
-## 3. The app's rules
+AFTER THE REPORT AND ANY EXTRA TESTS
+Offer to fix the blockers one at a time, ideally each in a new thread. Fix only on my yes.
 
-Write 5 to 15 plain rules this app must never break, and test each one. For example:
-- "Saved" means it is on disk, and a reload shows it.
-- One invoice or receipt number is used once, and the numbers never go backwards.
-- The total equals the sum of the lines, and money is rounded half up, to the cent.
-- "Erased" or "deleted" means gone everywhere the page says.
-- "Restored" means everything came back, or the page says what didn't.
-- A visitor sees only their own records.
-- An enquiry the page says was sent reached the server.
-
-A rule is easier to break on purpose than "find bugs". Most good findings are a rule the app breaks.
-
-## 4. Passes
-
-If you have a pattern scanner (Semgrep, a linter with security rules, your own regex scanner), run it first. Keep or drop each item it raises, with a reason. Scanners only match patterns: they cannot follow data, so a clean scan proves little.
-
-Then run **RULE-KIT passes A to J** in the kit's order: A accounts, A2 identity matrix, B uploads with the crafted set, C money, D state, links and feeds, E the shipped package and the server config, E2 secrets and keys, F claims against code, G the project's own tests, H performance, J cost, I the walk in a real browser, O risky code shapes, P AI agent files. Then run the new passes:
-
-### Pass K: failure injection (the most important one)
-
-For every write in the inventory, force a failure and check what the user is told. Use a stub, a mock or a test double; never break the real environment.
-- Storage refuses the Nth write (localStorage quota, a failed `fwrite`, a database error on the 3rd row).
-- The network reply is slow, never arrives, or comes back after the user has moved on (New, another record, another page).
-- The reply is 200 with an HTML body (a proxy or firewall page), an empty body, or malformed JSON.
-- The database or disk dies halfway through a restore, import or migration.
-- A third-party script (reCAPTCHA, maps, payment SDK) is blocked or never calls back.
-
-**Pass if:** the user is told the truth, nothing they had is lost, and they can retry. **Fail if:** success is shown when it wasn't, old data is deleted before the new data is safe, or the page hangs.
-
-### Pass L: concurrency and time
-
-- Two tabs on the same record: edit in both and save in both, in either order. Does the older tab overwrite newer work, or wind a counter back?
-- **A wipe in one tab, an edit in another.** "Clear all data" in tab 1, then any edit in tab 2: storage must stay empty. Pages that hold state in memory and write it back whole, with no `storage` event listener, quietly undo the wipe.
-- A double click or double submit on every button that writes, **and on every export or download button**: two PDFs from one click is a fault. Test with a complete record; a warning dialog on an incomplete one can hide the bug.
-- **Two saves before the first reply** (a double Ctrl+S): both carry the same base version, so the second gets a false "changed somewhere else" and the edit between them is lost. A save must not be sent while another with the same base is in flight.
-- Two saves in the same second, if a stale-tab check relies on timestamps.
-- **Every writer of a version timestamp moves it forward.** If one writer sets `updated_at = now` while another bumps it ahead, the version goes backwards and a stale tab's save passes the check. Run a burst of saves, then the other writer (rename, status change), and compare.
-- **Old saved data with no version at all** (drafts or autosaves from before versioning) must still get the stale check, not skip it.
-- Two requests that spend the same balance, credit, claim or number at once. "Count, then update" without a lock lets one account win twice.
-- Dates: UTC compared with local business days, evening payments in other time zones, DST changes, 29 Feb, month ends. Fix the clock at a UTC+11 morning and a UTC-8 evening: every printed "today" must be the local date (`toISOString().slice(0,10)` is the UTC one).
-- Impossible dates (31 Feb, 2026-13-05, "hello") **on every path, including restore and import**. A shape-only check like `^\d{4}-\d{2}-\d{2}$` lets them through to print, and then they get compared as text.
-
-### Pass M: errors and recovery
-
-For every error message in the inventory, and every one you can set off:
-- it shows once: no loop, no repeating toast, no request storm;
-- the app does not crash, go blank or end on a white page (check for a React error boundary, PHP fatal errors and uncaught promises);
-- there is always a way out: Retry, Back to where they were, or "Something went wrong, return home";
-- any spinner or "Sending…" state times out into an error the user can act on;
-- the error says what to do, and leaks no stack trace, path, SQL or key;
-- **the fatal-error handler survives running out of memory.** Exhaust memory in a request (a list that loads every row at once is the usual cause): the answer must still be the error page or JSON. A PHP shutdown handler needs a reserved memory buffer it frees first, or it dies too.
-
-An error with no way out is a finding (P2 when it is on a customer path).
-
-### Pass N: hostile input on every field
-
-On the local copy, put every field and form in the inventory through the following:
-- empty, whitespace only, 1 character, 10,000 or more characters, emoji, right-to-left text, combining characters, a NUL byte;
-- HTML and script, SQL and shell metacharacters, path traversal, CSV formula starts (`=`, `+`, `-`, `@`);
-- the wrong type (array, object or number where text is expected, and the reverse), and a missing or extra field;
-- numbers: negative, 0, huge (`1e200`), NaN or Infinity text, scientific notation, junk after the digits, many decimals. **Every money field** (amount paid, deposit, discount, not only line prices) gets the same ceiling and the same pre-export check: 10 times the total must warn, not print "Paid in full", and `1e200` must never print in exponent form;
-- uploads: everything in RULE-KIT pass B's crafted set;
-- missing or wrong CSRF token, another user's IDs (IDOR), a signed-out session, an expired session.
-
-**Pass if:** the input is refused with a clear message, or stored and shown safely. Never a 500, a stored script, a wrong total or another user's data.
-
-## 5. For every finding
-
-1. **A failing test, kept.** Write a test that fails on the current code. Save it under `audit-work/<date>-<project>/tests/`, never in the project. The fixing thread copies it into the project's suite.
-2. **The variant hunt.** Grep the whole project for the same pattern. A fault in one form means checking every form. List every sibling you find.
-3. **Evidence:** the file and line, what ran ([ran] or [read]), and the plain-words repro.
-4. **Severity from who is hit and how often**, not from how bad it sounds. P0 to P3 (see RULE-KIT section 10). "Real but rare" belongs at P3, not P1.
-
-## 6. The verifier
-
-When the findings are listed, start one subagent with only the code and the findings list, not your reasoning. Ask it to disprove each finding, and to argue the severity down where it can. Mark each one confirmed, downgraded or false flag. Report the false flags; don't hide them.
-
-## 7. The report
-
-Write `AUDIT-<date>-DEEP.md` in the project folder (the only file you create inside it). It contains:
-1. a bold fact header: project, folder, version, commit, and the hashes before and after;
-2. the earlier findings, each with its verdict;
-3. the app's rules, each broken or held;
-4. the new findings, P0 to P3, each with its test, siblings and evidence;
-5. the coverage table from the inventory (tested / not reached / why);
-6. the counts: new tests, passed, failed, findings, false flags removed by the verifier;
-7. what was not done (no real browser, payments stubbed…);
-8. the owner's checklist: the live-site checks the audit did not run, as plain steps for the owner to do in their own browser on their own site.
-
-End with a 5-line summary. Never claim 100 percent (RULE-KIT rule 9).
-
-## 8. Lessons back into the kit
-
-A new class of fault that taught something gets a line in the matching pass of `RULE-KIT.md`. If a regex can catch it, propose a rule for your scanner. Propose only; don't edit the scanner from an audit thread.
+DEEPER CHECKLISTS (skill only)
+This skill's folder holds `references/RULE-KIT.md`: detailed checklists for passes A to P (accounts, the identity matrix, uploads, money, state and links, the shipped package, secrets, claims against code, tests, performance, cost, the functional walk, risky code, AI agent files).
+- Heavy: read it after the inventory and use each pass that fits this project as extra checks within step 7. Its procedure, report layout and severity words do not apply: this file's rules, severity and report win wherever the two differ.
+- Light: do not read it all. Open only the pass for a blocker area you need more depth on (for example Pass A for accounts, Pass E2 for secrets).

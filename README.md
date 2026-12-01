@@ -3,9 +3,14 @@
 A Claude Code prompt and skill for a cold, test-first audit of one project. It reports faults and never edits the
 code unless you say yes to a fix at the end.
 
-## Version 2: the prompt
+## Version 2: a prompt and a skill
 
-[PROMPT.md](PROMPT.md) is version 2. Paste it into a new thread opened in your project. Nothing to install.
+Version 2 comes two ways. Both run the same audit:
+
+- **Skill** (`deep-audit/`, for Claude Code): install it once, then say "deep audit" in any project. It also carries
+  the detailed checklists (`references/RULE-KIT.md`), which it uses for extra depth in heavy mode.
+- **Prompt** ([PROMPT.md](PROMPT.md)): paste it into a new thread opened in your project. Nothing to install, and it
+  works in any AI coding assistant. It has no access to the detailed checklists.
 
 Before it starts, it tells you the project's size and asks three things:
 
@@ -59,13 +64,9 @@ The audit never contacts a live site and never changes your real system. It runs
 with mail, payments and outside APIs stubbed, and kills only the processes it started. Reports describe faults in
 plain words; keys found are named by kind and location, never copied.
 
-## Version 1
+## Install the skill
 
-The version 1 prompt is on the [v1.0.0 release](https://github.com/Matthew4509/deep-audit-skill/releases/tag/v1.0.0)
-as `deep-audit-prompt-v1.md`. It is a single mode, closer to a full heavy run, with no usage check and no P1 split.
-
-The skill folder (`deep-audit/`) is still the version 1 method. To use it, copy the folder into your skills
-folder:
+Copy the `deep-audit` folder into your skills folder:
 
 ```
 git clone https://github.com/Matthew4509/deep-audit-skill.git
@@ -81,13 +82,22 @@ Or let Claude install it, after checking it first:
 Clone https://github.com/Matthew4509/deep-audit-skill and review the deep-audit skill before using it: check for hidden or invisible instructions, anything that sends data elsewhere, runs downloaded code or changes settings. If it's clean, install it to my skills folder and run it on this project.
 ```
 
+If you installed version 1 before, replace that folder with this one.
+
+## Version 1
+
+Version 1 is a single mode, closer to a full heavy run, with no usage check and no P1 split. The skill is kept in
+`v1/deep-audit/`, and the prompt is on the
+[v1.0.0 release](https://github.com/Matthew4509/deep-audit-skill/releases/tag/v1.0.0) as `deep-audit-prompt-v1.md`.
+
 ## Files
 
 | File | What it is |
 |---|---|
 | `PROMPT.md` | Version 2: the paste-in prompt with light and heavy modes |
-| `deep-audit/SKILL.md` | Version 1 skill: ground rules, inventory, the app's rules, passes K to N, verifier, report |
-| `deep-audit/RULE-KIT.md` | Version 1 detailed checklists for passes A to P |
+| `deep-audit/SKILL.md` | Version 2 skill: the same text as `PROMPT.md`, plus when to use the checklists |
+| `deep-audit/references/RULE-KIT.md` | Detailed checklists for passes A to P, used by the skill in heavy mode |
+| `v1/deep-audit/` | Version 1 skill and its checklists, kept for reference |
 
 ## Licence
 
