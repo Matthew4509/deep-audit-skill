@@ -59,14 +59,14 @@ What you get:
 For a project with several apps or features, `deep-audit-and-test/` is a second skill (Claude Code only; it
 starts subagents, so there is no paste-in prompt for it). A lead agent maps the project, then shows you the mode,
 the branch, the app count, the planned number of agents and a rough size, and waits for one yes. Then it starts
-one cold, test-first agent per app (five at once by default, each with a budget, its own port and its own temp
+one cold, test-first agent per app (three at once by default, each with a budget, its own port and its own temp
 data folder). Each agent attacks its app with the break catalogue and writes a test that fails now for every
 P0 (and P1s where cheap), kept in the temp folder.
 
 | You say | Mode |
 |---|---|
 | "audit" and nothing about fixing ("deep audit and test", "audit the hell out of"), or anything unclear | **Report-only** (the default): nothing in your project is edited or committed; the only file it creates there is the handoff report. |
-| "deep test", "test until it breaks", "fix", "fix the P0s", "audit and fix" | **Audit and fix:** after your yes, it fixes the clear P0s in a `git worktree` under the temp folder, on a new `audit/<date>` branch, one commit per app. Your own working tree and index are not touched. It never pushes, tags or uploads. |
+| "deep test", "test until it breaks", "fix", "fix the P0s", "audit and fix" | **Audit and fix:** after your yes, it fixes the clear P0s in a `git worktree` under the temp folder, on a new `audit/<date>` branch, one commit per app. Your own working tree and index are not touched; the worktree is removed at the end and the branch stays for you to review. It never pushes, tags or uploads. |
 
 - **The handoff:** `HANDOFF-<date>-DEEP-AUDIT-<mode>.md` in the project root (not committed), with START HERE, a
   per-app table, the P1 and P2 lists, the decisions left to you and what did not run. A handoff skill of your own
@@ -75,7 +75,7 @@ P0 (and P1s where cheap), kept in the temp folder.
   fixes those too. P1 is not split in two.
 
 It carries its own `references/`: the agent briefs, the break catalogue, and a copy of the same `RULE-KIT.md`
-(optional extra depth).
+(optional extra depth). The two `RULE-KIT.md` copies must stay identical: edit both, or copy one over the other.
 
 ## Which skill do I need?
 
@@ -96,7 +96,8 @@ Both skills tell the model to:
 - never contact a live site (deep-audit-and-test: one plain GET per page, slowly, only when you ask);
 - never change your real system: no registry, service or system folder changes, no system clock, time zone,
   language or PATH changes, and no installers or updaters run (deep-audit: unless you say yes to an optional
-  extra test, which uses a harmless stand-in such as a temp registry key and removes it after);
+  extra test that you name: the one exception, a harmless stand-in such as a temp registry key, removed after
+  and checked gone);
 - run the app and its tests with secrets blanked, every outside service on a local stand-in, a proxy backstop,
   and home and data folders pointed into a temp folder, and prove the first outbound call reaches the stand-in;
 - prove the app is using a temp data folder before any destructive test, and check your real data is unchanged

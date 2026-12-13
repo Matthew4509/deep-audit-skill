@@ -1,6 +1,6 @@
 ---
 name: deep-audit
-description: Cold, test-first audit of one project, or one area of it, for faults - security and privacy holes, data loss, money and caps, crashes - in light mode (reads the code and runs its default tests, cheap, release blockers only) or heavy mode (starts the app on a temp copy of its data and tries to break it). Reports only; edits nothing unless the user says yes to a fix. Asks about usage, mode and scope before starting. Use when asked for a deep audit, a heavy audit, a security or bug audit, a pre-release check, or to "find the faults" in a project. For a project with several apps, one agent per app, use deep-audit-and-test instead. Not a design or tech debt review.
+description: Cold, test-first audit of one project, or one area of it, for faults - security and privacy holes, data loss, money and caps, crashes - in light mode (reads the code and runs its default tests, cheap, release blockers only) or heavy mode (starts the app on a temp copy of its data and tries to break it). Reports only; edits nothing unless the user says yes to a fix. Asks about usage, mode and scope before starting. Use when asked for a deep audit, a heavy audit, a security or bug audit, a pre-release check, or to "find the faults" in a project. For a project with several apps, one agent per app, or when the user says "and test", "deep test" or "test until it breaks", use deep-audit-and-test instead. Not a design or tech debt review.
 ---
 
 Audit this project for faults. Report only: do not edit code, tests or config, and do not commit, build in the project or push. A yes to a fix covers that edit only. Commit only when I ask. Never push, tag, build a release or upload.
@@ -116,6 +116,7 @@ OPTIONAL EXTRA TESTS (end of report, both modes)
 Anything that could change the real system, or that you judge risky or costly, is not run. Finish every safe test and write the report, then add a last section, "Optional extra tests". For each:
 - what it would test, and which findings it would prove or rule out;
 - how: the harmless stand-in it would use (a temp registry key, a fake folder in the temp folder, a stand-in service, a throwaway account in the local copy only), where it would be created, and how it would be removed;
+- a temp registry key or any other change outside the temp folder is the one exception to "never change the real system": name it as that, run it only on a yes that names it, then remove it and check it is gone;
 - the risk if something goes wrong, in plain words;
 - the rough cost (small / medium / large) and your recommendation: run, run later, or skip.
 Always offer these two when they apply:

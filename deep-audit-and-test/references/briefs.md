@@ -90,7 +90,8 @@ app keeps its data and show that place is inside <TEMP DIR>. Browser storage in 
 stored data at all, counts as redirected. If you cannot prove either, stop: report the app as "not audited"
 and run no destructive finder.
 
-PROVEN FINDERS (catalogue section 0, each [ran], none may be skipped for budget)
+PROVEN FINDERS (catalogue section 0, each [ran]; never skip one to save budget. If the budget runs out
+before they are all done, report the app as "not audited".)
 Hold each data file from a second process and act; damage each file an action reads (cut short, byte-order
 mark, wrong shape) and save; cut every in-place write's file to half and restart; date a record a year ahead
 (fake clock) against every keep/tidy/limit rule; kill each long first step part way and restart (never an
@@ -117,6 +118,11 @@ bundles. No browser driver installed: drive the app over HTTP and mark browser-o
 YOUR TESTS
 - They go only in <TEMP DIR>/audit-tests/<APP>/, outside the repo. Use the project's own test framework and
   naming. Run only these tests, never the project's suites.
+- How they run: from outside the repo they usually cannot load the project's packages or config. Run them
+  with the project's own runner started in the project folder (the worktree in fix mode), passing the test
+  path or the runner's root/config flag, with its cache sent to <TEMP DIR>. If the runner will not load tests
+  from outside the project, copy the source and config (not dependency folders) to <TEMP DIR>/copy-<APP>/,
+  point it at the project's installed dependencies by path, and run them there. Never install anything.
 - Every P0 needs a test that fails now and will pass once fixed. P1 tests use the framework's skip or todo
   feature; browser P1 steps print an "info" line instead of failing. Name each test after its ID and say the
   fault in plain words (e.g. "<ID>: <what must hold>").

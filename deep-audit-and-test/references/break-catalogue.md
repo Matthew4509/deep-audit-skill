@@ -50,7 +50,7 @@ Each entry: the finder, how to run it, the test that proves it.
 - **A name the host could run.** A script extension anywhere after the first dot, a trailing dot or space, a stream suffix. Keep as a guard test that every such name is refused.
 - **On Windows: a trailing dot on Save as.** Windows drops it, so the save can replace the real file of that name. Inside the temp folder only.
 - **On Windows: a path that starts with one backslash.** Windows reads it as the root of the current drive. Run path-box probes only with full paths into the temp folder, or the probe makes the folder for real.
-- **Repeat counts read from a file.** Loop counts, sub-program repeats, block arrays, a block that inserts itself. Cap the work done, not the output.
+- **Repeat counts read from a file.** Loop counts, subroutine repeats, nested includes, a block that inserts itself. Cap the work done, not the output.
 - **Format limits.** Values past a field's width must be refused, not silently cut.
 - **Markdown edge text.** A line of dashes, a code fence inside code, blank lines in code, then save and reopen.
 
@@ -93,7 +93,6 @@ Each entry: the finder, how to run it, the test that proves it.
 ## 5. Interop files (the other program is the oracle)
 
 Never open probe files in the user's installed apps (mail, calendar, contacts, spreadsheet). Judge by the other program's documented behaviour, or by files that program produced.
-
 
 - **vCard groups, UTF-16 .vcf, vCard 2.1 folding, 4.0 dates without a year, tel: links, base64 values.**
 - **Calendar invites:** BYDAY, BYMONTHDAY, "the second Tuesday".

@@ -29,8 +29,10 @@ Pick the mode from the user's words:
 | "deep test", "test until it breaks", "fix", "fix the P0s", "audit and fix", or otherwise asks for fixes | Audit and fix |
 | Anything unclear (for example "stress test") | Report-only, and say so once at the start |
 
+"Deep test" alone is a short phrase for a run that commits. When fix mode comes from it, say so plainly in the plan message ("fix mode: it commits to an audit branch") and offer report-only instead.
+
 - **Report-only:** the agents' tests stay in the temp folder; the lead fixes nothing and commits nothing. The handoff file is the only file created in the project.
-- **Audit and fix:** the lead fixes clear P0s in a `git worktree` under the temp folder, on a new branch `audit/<YYYY-MM-DD>` (add `-2`, `-3` if the name exists; never reset or delete a branch), one commit per app. The user's own working tree and index are never touched. Never push, tag, build a release or upload.
+- **Audit and fix:** the lead fixes clear P0s in a `git worktree` under the temp folder, on a new branch `audit/<YYYY-MM-DD>` (add `-2`, `-3` if the name exists; never reset or delete a branch), one commit per app. This adds the branch and a worktree entry to the project's `.git`; the user's own working tree and index are never touched. The worktree is removed at the end (section 8); the branch and its commits stay. Never push, tag, build a release or upload.
 - **No git:** report-only, unless the user agrees to fix mode with a backup of every file to be edited copied to the temp folder first. Fixes are then left as uncommitted edits, listed file by file.
 
 The plan message (section 3) always states the mode, the current branch and HEAD, the audit branch and worktree path (fix mode), and what will be edited. The user's one yes to that message covers the whole run. Wait for it before starting any agent.
@@ -42,7 +44,7 @@ The plan message (section 3) always states the mode, the current branch and HEAD
 3. **Network goes to 127.0.0.1 only,** through the audit environment (section 3). Nothing an audit runs may reach a real service.
 4. **Never change the real system.** No registry, system folder, service, scheduled task or admin change; never the system clock, time zone, region, language, display scaling, PATH, user environment variables (`setx`) or shell profiles; never press OK on a confirm that would make one. Time and locale tests use a fake clock or per-process `TZ`, `LANG` and `LC_ALL`; scaling tests use the app's own scale flag. Path-escape probes target canary files inside the temp folder, never real system or home paths.
 5. **Installers, uninstallers and updaters** that can write outside their own folder are never run: mark them [read] and put a test of them in a virtual machine on the owner's checklist.
-6. **Nothing changes inside the project** except, in fix mode, through commits in the worktree, and the handoff file. Builds go to a temp copy or a temp output folder, in both modes. Never checkout, restore, reset or stash in the project. Suites run with `CI=true`. At the end, list every new or changed path outside the temp folder.
+6. **Nothing changes inside the project** except the handoff file and, in fix mode, the audit branch, its worktree entry in `.git` and the commits on that branch. Builds go to a temp copy or a temp output folder, in both modes. Never checkout, restore, reset or stash in the project. Suites run with `CI=true`. At the end, list every new or changed path outside the temp folder.
 7. **Own server, own port, own PID.** Each agent and the lead start their own servers on ports nobody else uses (check nothing listens there first). Each appends every PID and port it starts to the ledger file in the temp folder. Before killing a PID, check its command line is the one that was started. Kill only by PID, never by program name, port or process tree.
 8. **Background tasks.** Keep them few, and in the ledger. Each agent keeps at most one background server of its own at a time, plus its stand-ins.
 9. **Downloads** need the user's explicit yes, with file, source and size: packages, model weights, runtimes, `npx`, browser installs for test tools (Playwright and similar), Maven, Gradle and Go modules, and docker or testcontainers pulls. Use only runtimes installed on the system, never one from a Downloads folder or another project. Heavy apps (local AI, GPU, big downloads) run last, one at a time, or when the user says the machine is free.
@@ -64,7 +66,7 @@ The plan message (section 3) always states the mode, the current branch and HEAD
 
 ### Real data
 
-Find the real data locations the app would use (its default data folder, settings files, and data files not tracked by git, or all settings and data files with no git). Size-check them, copy the settings and data files (never dependency folders) to the temp folder, and hash them; hash them again at the end. Any change is a finding and goes at the top of the handoff. Do not start an app that writes to the system when it starts. At the end, delete the temp copies of `.env` and settings files once compared.
+Find the real data locations the app would use (its default data folder, settings files, and data files not tracked by git, or all settings and data files with no git). Size-check them, copy the settings and data files (never dependency folders) to the temp folder, and hash them; hash them again at the end. Any change is a finding and goes at the top of the handoff. Do not start an app that writes to the system when it starts: audit it [read] only, mark its runtime checks "not audited", and put a run in a virtual machine on the owner's checklist. At the end, delete the temp copies of `.env` and settings files once compared.
 
 ### Secrets and outside hosts
 
@@ -104,10 +106,10 @@ For each app also list: every place it writes or deletes data, every error messa
 
 ### The plan: wait for the one yes
 
-Show the user: the mode, branch, HEAD and (fix mode) the audit branch and worktree path; the app count; the planned number of agents (audit agents, plus verifiers and fix agents at most); N, how many run at once (the user's number; default 5); the per-agent budget; a rough size (small, medium, large); and the things that will be "not reached" already. Ask them to check their usage (claude.ai: Settings > Usage; on a pay-per-token API key, their spend). Wait for a yes before starting any agent.
+Show the user: the mode, branch, HEAD and (fix mode) the audit branch and worktree path; the app count; the planned number of agents (audit agents, plus verifiers and fix agents at most); N, how many run at once (the user's number; default 3); the per-agent budget; a rough size (small, medium, large); and the things that will be "not reached" already. Ask them to check their usage (claude.ai: Settings > Usage; on a pay-per-token API key, their spend). Wait for a yes before starting any agent.
 
 - **Total-agent cap:** never start more agents than agreed. Ask before going over.
-- **Per-agent budget:** each brief carries a budget (for example a number of tool calls or minutes). When it is spent, the agent stops and reports what it has.
+- **Per-agent budget:** each brief carries a budget (for example a number of tool calls or minutes). When it is spent, the agent stops and reports what it has; if section 0 of the catalogue is not finished by then, the app is reported "not audited".
 - **No subagents available:** do the work in turn yourself, one app at a time, under the same rules.
 
 ## 4. The app's rules
@@ -126,7 +128,7 @@ For each app, write 5 to 15 plain rules it must never break, and put them in tha
 1. **A rolling queue:** at most N agents run at once, within the total-agent cap. When one finishes, run the lead's loop (section 6) and start the next. Heavy apps last.
 2. **One agent per app.** Fill the audit brief from `references/briefs.md`: app name, files, port, a fresh temp data folder (under `%LOCALAPPDATA%\Temp`, `$TMPDIR` or `/tmp`; not the agent scratchpad: see trap 1), the audit environment, the app's rules, its stand-ins, its budget, and the catalogue sections that fit it, pasted in or with the catalogue's full path.
 3. **Give each agent its own port and its own data folder.** Never two agents on one port or one folder.
-4. **Agents are report-only.** No source edits, no build, no git writes. Their tests stay in one place per app, `<TEMP DIR>/audit-tests/<app>/`, outside the repo, in both modes. Agents run only their own audit tests; only the lead runs the project's suites, one at a time. If the build output must be fresh, the lead builds into a temp output folder before the agent starts.
+4. **Agents are report-only.** No source edits, no build, no git writes. Their tests stay in one place per app, `<TEMP DIR>/audit-tests/<app>/`, outside the repo, in both modes. They run with the project's own runner started in the project folder (the worktree in fix mode), given the test path or its root/config flag and a cache folder in the temp folder; if the runner will not load tests from outside, against a temp copy of the source and config that uses the installed dependencies by path (the audit brief has the detail). Never install anything. Agents run only their own audit tests; only the lead runs the project's suites, one at a time. If the build output must be fresh, the lead builds into a temp output folder before the agent starts.
 5. **Fixes happen in the worktree,** so agents keep auditing the user's tree undisturbed. A fix to a shared module waits until no running agent's app depends on it.
 
 ### Prove the redirect first
@@ -156,7 +158,7 @@ The brief lists them; the catalogue has the detail.
 - **Security and money.** Enumeration, oracles, path escape, script in content, prompt injection, data leaving for a cloud service, caps under broken streams.
 - **Licences.** Every bundled package is credited.
 - **The ridiculous tier.** After the sensible attacks, the absurd ones (catalogue, last section). Only one agent runs this tier at a time, machine-wide: the lead gives the slot (`<RIDICULOUS TIER: yes>`) to one agent at a time and passes it on when that agent finishes. An app whose agent never held the slot lists the tier as "not run". Check free RAM and disk first; cap each probe's memory, disk and time; step sizes up in batches and stop at the first slowdown.
-- **RULE-KIT passes (optional, if you have a rule kit).** One is bundled as `references/RULE-KIT.md`; use your own kit instead if you have one. Use only its passes A to J and O to P (including A2, E, E2 and I) where they fit, as extra checks. Skip its sections 0 to 2 and 10 to 12, and ignore its severity words: section 7's scale applies. If you have a scanner that covers the project, run it first, and keep or drop each item with a reason; a clean scan proves little.
+- **RULE-KIT passes (optional, if you have a rule kit).** One is bundled as `references/RULE-KIT.md`; use your own kit instead if you have one. Use only its passes A to J and O to P (including A2, E, E2 and I) where they fit, as extra checks. Skip its sections 0 to 2 and 10 to 12, and ignore its severity words: this file's section 7 (Severity) applies. If you have a scanner that covers the project, run it first, and keep or drop each item with a reason; a clean scan proves little.
 
 ### For every finding (agents)
 
@@ -172,7 +174,7 @@ The brief lists them; the catalogue has the detail.
 3. **The verifier.** Required for every security P0, and for an app with more than a few P0s. Start one fresh agent with the verifier brief: only the code and the findings list, not the reasoning, plus the full rules block. It tries to disprove each finding and argue the severity down. Mark each confirmed, downgraded or false flag. Report the false flags. If no second agent can be started, do the disproof yourself and mark each P0 "self-checked".
 4. **Fix** (fix mode only), in the worktree. Small and clear: the lead fixes it. Many or delicate P0s, or a shared module: a fix agent with the fix brief from `references/briefs.md`, named files only. Prefer fixes that keep the existing contract (trap 9).
 5. **Before changing an auth, money or security answer** (fix mode only), read the older security tests for that path. Two audits can ask for opposite things (trap 8).
-6. **Rebuild into a temp output folder, then re-run** (fix mode only): the app's audit tests against the worktree, its browser run with stand-ins, the default test command, and the type check if the project has one. A P0 test that still fails means the fault is not fixed; say so.
+6. **Rebuild into a temp output folder, then re-run** (fix mode only): the app's audit tests against the worktree (the runner started in the worktree, as in section 5), its browser run with stand-ins, the default test command, and the type check if the project has one. A P0 test that still fails means the fault is not fixed; say so.
 7. **Commit** (fix mode only), in the worktree, one commit per app: that app's fix, plus the audit tests that now pass, moved into the project's own test folder. `git add -- <new paths>`, then `git commit -- <paths>`, then check `git show --stat HEAD` lists only those paths. Never `-A` or `-a`. Tests that still fail stay in the temp folder and are listed in the handoff.
 8. **Start the next agent from the queue.**
 
@@ -191,7 +193,7 @@ A P0 the lead re-rated, and every P0 held as by design, goes in the decision lis
 ## 8. The end
 
 1. **Full test run** (the lead only, one suite at a time, with the audit environment): the default test command, the type check if there is one, and every audit test run. In fix mode run them in the worktree. Record pass, fail and skip counts, and what did not run and why.
-2. **Clean up:** kill the PIDs in the ledger (checking each command line first), confirm their ports are free, hash the real data locations again and compare, delete the temp copies of `.env` and settings files, and list every new or changed path outside the temp folder.
+2. **Clean up:** kill the PIDs in the ledger (checking each command line first), confirm their ports are free, hash the real data locations again and compare, delete the temp copies of `.env` and settings files, and list every new or changed path outside the temp folder. In fix mode, remove the worktree with `git worktree remove <worktree path>` (the branch and its commits stay) and check `git worktree list` no longer shows it.
 3. **If the project is to be released,** check the shipped files have no personal data or secrets. Do not build a release unless the user says so.
 4. **The handoff.** It holds vulnerability details: never commit it to a public repo. Write it as `HANDOFF-<YYYY-MM-DD>-DEEP-AUDIT-<report-only or fix>.md` in the project root (add `-2`, `-3` if the name is taken), and link it in your reply. It is not committed. A handoff skill of your own may write it instead, if it includes every section below and you skip any commit or push step it has. It holds: a header (project, folder, mode, branch, HEAD and `git status` or file hashes at the start and the end, the audit branch and worktree path in fix mode, the real-data hash check); START HERE, the most urgent open items in 5 lines or fewer; and these:
    - the per-app table:
@@ -213,7 +215,7 @@ A P0 the lead re-rated, and every P0 held as by design, goes in the decision lis
 
 ## 9. Traps learned
 
-1. **On Windows: some runtimes (PHP among them) cannot see the agent scratchpad folder.** Give agents a temp dir under `%LOCALAPPDATA%\Temp` for server data and probe files.
+1. **On Windows: some runtimes cannot see the agent scratchpad folder.** Give agents a temp dir under `%LOCALAPPDATA%\Temp` for server data and probe files.
 2. **Shell heredocs can collapse backslashes** (Git Bash in particular). Write patch scripts and regex-heavy source with the file tool, never through a heredoc.
 3. **Probe files left in the project break the type check.** Probes stay in the temp folder.
 4. **Date-dependent tests fail near month ends** (a helper that only steps months forward, a "next month" that skips February). Fix the clock in the test, or test across a month end on purpose.

@@ -21,7 +21,7 @@ passes below.
    only write inside a project is the audit report. Everything else goes in an `audit-work/` folder under the system
    temp folder, outside the project.
 2. **The audit never contacts a live site.** No request of any kind (not even a GET) goes to a real domain, the
-   project's own included. Everything runs on the code and a local copy (`php -S` on a scratch copy, the project's
+   project's own included. Everything runs on the code and a local copy (the language's built-in dev server on a scratch copy, the project's
    own dev server, a local database). Checks that only the live server can answer go into an **owner's checklist**
    at the end of the report: plain steps the owner does themselves, in their own browser, on a site they own.
 3. **A serious fault is worth a note.** When a serious fault turns up, note the fault class in the report so the
@@ -38,7 +38,7 @@ passes below.
 9. **Never claim 100 percent.** A scan proves the faults it finds. The deliverable is findings plus a coverage list
    that shows the boundary.
 10. **Your local server is yours alone.** Parallel audit threads may share the machine. Start every scratch server
-    on a port nobody else uses (8900-8999, check nothing listens there first), and before sending anything, GET a
+    on a high port nobody else uses (check nothing listens there first), and before sending anything, GET a
     file only your copy has and compare it.
 11. **"Fixed" has three states: in the tree, in the release package, live.** Never write "fixed" without saying
     which. Whether the live site carries a fix goes on the owner's checklist.
